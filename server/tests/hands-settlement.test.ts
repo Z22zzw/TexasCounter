@@ -53,6 +53,14 @@ describe("hand lifecycle and settlement", () => {
     expect(start.status).toBe(200);
     const handId = start.body.handId;
 
+    const details = () => request(app.server).get(`/api/rooms/${roomId}`)
+      .set("Authorization", `Bearer ${memberToken}`);
+    expect((await details()).body.currentHand).toMatchObject({
+      handId, handNo: start.body.handNo, isWinner: 0, isLoser: 0,
+    });
+    const guest = await request(app.server).get(`/api/rooms/${roomId}`);
+    expect(guest.body.currentHand).toBeNull();
+
     // Non-owner tries to settle (should fail)
     const badSettle = await request(app.server)
       .post(`/api/hands/${handId}/settle`)
@@ -78,6 +86,14 @@ describe("hand lifecycle and settlement", () => {
       .set("Authorization", `Bearer ${memberToken}`)
       .send({ result: "win" });
 
+    expect((await details()).body.currentHand.isWinner).toBe(1);
+    const late = await request(app.server).post("/api/auth/wechat-login").send({ code: "late-hs" });
+    const lateAuth = `Bearer ${late.body.token}`;
+    await request(app.server).post(`/api/rooms/${roomId}/join-by-code`)
+      .set("Authorization", lateAuth).send({ roomCode }).expect(200);
+    const lateRoom = await request(app.server).get(`/api/rooms/${roomId}`).set("Authorization", lateAuth);
+    expect(lateRoom.body.currentHand).toBeNull();
+
     // Owner settles
     const settle = await request(app.server)
       .post(`/api/hands/${handId}/settle`)
@@ -85,6 +101,7 @@ describe("hand lifecycle and settlement", () => {
       .send({});
     expect(settle.status).toBe(200);
     expect(settle.body.payouts.length).toBe(2);
+    expect((await details()).body.currentHand).toBeNull();
     for (const p of settle.body.payouts) {
       expect(p.amount).toMatch(/^\d+\.\d{2}$/);
     }

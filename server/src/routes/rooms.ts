@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import { createHash } from "crypto";
 import { z } from "zod";
 import { db } from "../lib/db.js";
-import { rooms, roomMembers } from "../schema/index.js";
+import { rooms, roomMembers, hands, handPlayers } from "../schema/index.js";
 import { eq, and } from "drizzle-orm";
 import { verifyToken, extractBearer, TokenPayload } from "../plugins/auth.js";
 
@@ -77,12 +77,26 @@ export const roomRoutes: FastifyPluginAsync = async (app) => {
     return { items: all };
   });
 
-  app.get("/api/rooms/:roomId", async (req) => {
+  app.get("/api/rooms/:roomId", async (req, reply) => {
     const { roomId } = req.params as { roomId: string };
     const room = db.select().from(rooms).where(eq(rooms.id, roomId)).get();
     if (!room) return { code: "ROOM_NOT_FOUND" };
     const members = db.select().from(roomMembers).where(eq(roomMembers.roomId, roomId)).all();
-    return { room, members };
+    // A late joiner is a room member but cannot record scores until the next hand.
+    const auth = extractBearer(req) ? authenticate(req, reply) : null;
+    if (reply.sent) return;
+    const currentHand = auth && members.some(member => member.userId === auth.userId)
+      ? db.select({
+          handId: hands.id,
+          handNo: hands.handNo,
+          isWinner: handPlayers.isWinner,
+          isLoser: handPlayers.isLoser,
+        }).from(hands)
+          .innerJoin(handPlayers, eq(handPlayers.handId, hands.id))
+          .where(and(eq(hands.roomId, roomId), eq(hands.status, "ongoing"), eq(handPlayers.userId, auth.userId)))
+          .get()
+      : null;
+    return { room, members, currentHand: currentHand ?? null };
   });
 
   app.post("/api/rooms/:roomId/join-by-code", async (req, reply) => {
