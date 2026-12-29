@@ -38,10 +38,10 @@
     }
   ],
   "globalStyle": {
-    "navigationBarTextStyle": "black",
+    "navigationBarTextStyle": "white",
     "navigationBarTitleText": "德州计分",
-    "navigationBarBackgroundColor": "#F8F8F8",
-    "backgroundColor": "#F8F8F8"
+    "navigationBarBackgroundColor": "#0C4D43",
+    "backgroundColor": "#F4F5EF"
   },
   "uniIdRouter": {}
 }

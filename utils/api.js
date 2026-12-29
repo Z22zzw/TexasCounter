@@ -52,7 +52,7 @@ export const api = {
   },
 
   startHand(roomId) {
-    return request("POST", `/api/rooms/${roomId}/hands/start`);
+    return request("POST", `/api/rooms/${roomId}/hands/start`, {});
   },
 
   placeBet(handId, amountInt, roundIndex) {
@@ -64,7 +64,7 @@ export const api = {
   },
 
   settleHand(handId) {
-    return request("POST", `/api/hands/${handId}/settle`);
+    return request("POST", `/api/hands/${handId}/settle`, {});
   },
 
   getHandLedger(handId) {
